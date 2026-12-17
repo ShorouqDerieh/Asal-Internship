@@ -14,38 +14,96 @@ BOOKS = [
     {"id": 4, "title": "Fluent Python", "author": "Luciano Ramalho", "year": 2015, "genre": "programming"},
 ]
 
+def format_book(book):
+    return (
+        f"id: {book['id']}, "
+        f"Title: {book['title']}, "
+        f"Author: {book['author']}, "
+        f"Year: {book['year']}, "
+        f"Genre: {book['genre']}"
+    )
+
 def book_list(request):
+    sort_by = request.GET.get("sort")
+    books = BOOKS
+
+    if sort_by == "year":
+        books = sorted(BOOKS, key=lambda book: book["year"])
+
+    page = request.GET.get("page")
+    size = request.GET.get("size")
+
+    if page is not None or size is not None:
+
+        if page is None or size is None:
+            return HttpResponse(
+                "Both page and size are required",
+                status=400,
+                content_type="text/plain"
+            )
+
+        try:
+            page = int(page)
+            size = int(size)
+        except ValueError:
+            return HttpResponse(
+                "Invalid pagination parameters",
+                status=400,
+                content_type="text/plain"
+            )
+
+        if page < 1 or size < 1:
+            return HttpResponse(
+                "Page and size must be positive integers",
+                status=400,
+                content_type="text/plain"
+            )
+
+        start = (page - 1) * size
+        end = start + size
+
+        books = books[start:end]
+
     result = ""
-    for book in BOOKS:
-        result += f"id: {book['id']}, Title: {book['title']}, Author: {book['author']}, Year: {book['year']}, Genre: {book['genre']}\n"
+
+    for book in books:
+        result += format_book(book) + "\n"
+
     return HttpResponse(result, content_type="text/plain")
 
 def book_detail(request, book_id):
     for book in BOOKS:
         if book["id"] == book_id:
-            result = f"id: {book['id']}, Title: {book['title']}, Author: {book['author']}, Year: {book['year']}, Genre: {book['genre']}"
-            return HttpResponse(result, content_type="text/plain")
+            return HttpResponse(format_book(book), content_type="text/plain")
     raise Http404("Book not found")
 
 def books_by_genre(request, genre):
     result = ""
     for book in BOOKS:
         if book["genre"].lower() == genre.lower():
-            result += f"id: {book['id']}, Title: {book['title']}, Author: {book['author']}, Year: {book['year']}, Genre: {book['genre']}\n"
+            result += format_book(book) + "\n"
     if result:
         return HttpResponse(result, content_type="text/plain")
-    else:
-        return HttpResponse("No books found for this genre", status=404, content_type="text/plain")
+
+    return HttpResponse(
+        "No books found for this genre",
+        status=404,
+        content_type="text/plain"
+)
 
 def books_after_year(request, year):
     result = ""
     for book in BOOKS:
         if book["year"] > year:
-            result += f"id: {book['id']}, Title: {book['title']}, Author: {book['author']}, Year: {book['year']}, Genre: {book['genre']}\n"
+            result += format_book(book) + "\n"
     if result:
         return HttpResponse(result, content_type="text/plain")
-    else:
-        return HttpResponse("No books found after this year", status=404, content_type="text/plain")
+
+    return HttpResponse(
+        "No books found after this year",
+        status=404,
+        content_type="text/plain"
+    )
 
 def book_api(request):
     return JsonResponse(BOOKS, safe=False)
@@ -64,7 +122,7 @@ def search(request):
 
     for book in BOOKS:
         if query in book["title"].lower():
-            result += f"id: {book['id']}, Title: {book['title']}, Author: {book['author']}, Year: {book['year']}, Genre: {book['genre']}\n"
+            result += format_book(book) + "\n"
 
     if result:
         return HttpResponse(result, content_type="text/plain")
@@ -102,7 +160,7 @@ def add_book(request):
         return HttpResponse("Invalid year", status=400)
 
     new_book = {
-        "id": len(BOOKS) + 1,
+        "id": max((book["id"] for book in BOOKS), default=0) + 1,
         "title": title,
         "author": author,
         "year": year,
