@@ -47,6 +47,17 @@ Django's View is similar to the Controller in MVC, while Django's Template corre
 - **ALLOWED_HOSTS:** Defines which HTTP hostnames and IP addresses Django accepts.
 - **ROOT_URLCONF:** Specifies the Python module containing the project's root URL configuration.
 - **DATABASES:** Contains the database connection configuration, including the database engine, name, and other connection settings. Django uses SQLite by default.
+- **SECRET_KEY:** Loaded from the `DJANGO_SECRET_KEY` environment variable instead of being hardcoded in the source code. This improves security and separates sensitive configuration from application code.
+
+### Environment Setup
+
+Before running the project, activate the virtual environment and configure the secret key using PowerShell:
+
+    .\.venv\Scripts\Activate.ps1
+    $env:DJANGO_SECRET_KEY = python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+    python manage.py runserver
+
+The environment variable is available within the current terminal session.
 
 ## Part 6: Testing and Observations
 
@@ -108,24 +119,103 @@ This demonstrates the importance of disabling DEBUG in production to avoid expos
 
 ### Sorting
 
-Implemented sorting by publication year using the `sort` query parameter, Python's `sorted()` function, and a lambda expression. The original BOOKS list remains unchanged.
+Implemented sorting by publication year on the `/books/api/` endpoint using the `sort` query parameter, Python's `sorted()` function, and a lambda expression.
+
+Example: `/books/api/?sort=year`
+
+The original BOOKS list remains unchanged.
 
 ### Custom Middleware
 
-Implemented and tested custom middleware that measures request processing time using `time.perf_counter()`. The middleware logs the HTTP method, request path, and duration in milliseconds.
+Implemented custom middleware that measures request processing time using `time.perf_counter()`.
+
+Python's logging module is used instead of print statements to record the HTTP method, request path, and duration in milliseconds at the INFO level.
+
+Logging is configured in settings.py to provide centralized control over log output.
 
 ### Pagination
 
-Implemented optional pagination using the `page` and `size` query parameters. List slicing is used to retrieve the requested subset of books, with validation for missing and invalid parameters. Sorting is performed before pagination.
+Implemented optional pagination on the `/books/api/` endpoint using the `page` and `size` query parameters.
+
+Example: `/books/api/?page=1&size=2`
+
+List slicing is used to retrieve the requested subset of books. Missing, invalid, and non-positive pagination parameters return a 400 Bad Request response.
+
+Paginated responses include the following metadata:
+
+- total: Total number of books.
+- pages: Total number of available pages.
+- page: Current page number.
+- size: Number of books per page.
+- books: Books included in the requested page.
+
+Requests beyond the available page range return a 404 response with an explanatory message and pagination totals.
+
+Sorting is performed before pagination.
 
 ### Code Refactoring
 
-Applied the DRY principle by extracting repeated book formatting into a reusable helper function. Improved ID generation, input validation, and code readability.
+Applied the DRY principle by extracting repeated book formatting and text response generation into reusable helper functions.
+
+- format_book(): Formats an individual book.
+- text_response(): Generates a plain-text response for a collection of books and handles empty results.
+
+Used list comprehensions for filtering and join() for efficient string construction.
+
+These changes improve code reusability, readability, separation of responsibilities, and maintainability.
+
+## Code Review Improvements
+
+Following code review feedback, the following improvements were implemented:
+
+### URL Validation
+
+Replaced the str path converter with the slug converter for the genre endpoint to enforce stricter URL parameter validation.
+
+The slug converter accepts ASCII letters, numbers, hyphens, and underscores.
+
+### Character Encoding
+
+Explicitly specified UTF-8 encoding for plain-text HTTP responses using:
+
+    text/plain; charset=utf-8
+
+This ensures consistent interpretation of text responses by clients.
+
+### Security and Configuration
+
+Removed the hardcoded Django secret key and replaced it with an environment variable.
+
+This prevents sensitive configuration from being stored directly in the source code.
+
+### Logging
+
+Replaced print statements in the request timing middleware with Python's logging module, providing configurable log levels and centralized logging.
+
+### Code Cleanup
+
+Removed unnecessary auto-generated documentation comments from the project's root URL configuration.
+
+### Automated Testing
+
+Added an automated test using Django's SimpleTestCase and built-in test client.
+
+The test verifies that requesting a nonexistent book through `/books/99/` returns HTTP 404.
+
+SimpleTestCase is used because the application currently relies on in-memory data rather than database operations.
+
+Run the automated tests using:
+
+    python manage.py test books
 
 ## Conclusion
 
 This assignment provided practical experience with Django fundamentals, including MVT architecture, URL routing, function-based views, HTTP request and response handling, named URLs, decorators, middleware, input validation, sorting, and pagination.
 
-All seven mandatory test cases passed successfully. The implementation was also refactored to improve code reusability, readability, and maintainability.
+All seven mandatory manual test cases passed successfully.
+
+Following code review feedback, the implementation was improved through code refactoring, stricter URL validation, explicit character encoding, pagination metadata, structured logging, environment-based secret management, and automated testing.
+
+These improvements strengthened code quality, security, readability, maintainability, and API consistency.
 
 The application currently uses an in-memory data structure rather than a persistent database. Database integration and Django ORM operations will be explored in future exercises.
