@@ -1,10 +1,11 @@
 #include <iostream>
+#include <climits>
 
 class Solution {
 public:
     int reverse(int x)
     {
-        int rev=0;
+        int rev = 0;
         while (x != 0)
         {
             int digit = x % 10;
@@ -30,6 +31,8 @@ int main()
     Solution s;
     int x;
     std::cout<<"Enter an integer: ";
-    std::cin>>x;
+    if(!(std::cin >> x)) {
+        std::cout << "Invalid input. Please enter a valid integer." << std::endl;
+    }
     std::cout<<s.reverse(x);
 }
